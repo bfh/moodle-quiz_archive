@@ -29,4 +29,4 @@ $plugin->requires = 2017110800;
 $plugin->component = 'quiz_archive';
 $plugin->maturity = MATURITY_STABLE;
 $plugin->release = 'v5.3-r2';
-$plugin->supported = [39, 503];
+$plugin->supported = [400, 503];
