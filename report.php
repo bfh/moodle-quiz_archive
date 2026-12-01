@@ -268,11 +268,12 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
 
         // Show marks (if the user is allowed to see marks at the moment).
         $grade = quiz_rescale_grade($attempt->sumgrades, $quiz, false);
-        if ($options->marks >= quiz_archive_mod_quiz_display_options::MARK_AND_MAX && quiz_has_grades($quiz)) {
-            if ($attempt->state != quiz_archive_quiz_attempt::FINISHED) {
-                // Cannot display grade.
-                echo '';
-            } else if (is_null($grade)) {
+        if (
+            $options->marks >= quiz_archive_mod_quiz_display_options::MARK_AND_MAX && quiz_has_grades($quiz)
+                && $attempt->state == quiz_archive_quiz_attempt::FINISHED
+        ) {
+            // The grade can only be displayed for a finished attempt.
+            if (is_null($grade)) {
                 if (get_string_manager()->string_exists('gradenoun', 'moodle')) {
                     $gradenounstring = get_string('gradenoun');
                 } else {
