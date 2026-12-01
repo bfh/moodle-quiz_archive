@@ -36,6 +36,10 @@ if (class_exists('\mod_quiz\local\reports\report_base')) {
     class_alias('\mod_quiz\quiz_attempt', '\quiz_archive_quiz_attempt');
     class_alias('\mod_quiz\question\display_options', '\quiz_archive_mod_quiz_display_options');
 } else {
+    // On pre-4.2 sites quiz_attempts_report extends quiz_default_report, so that base class must be
+    // loaded first. The quiz report dispatcher normally does this, but when report.php is included
+    // directly (e.g. from unit tests) we have to require it ourselves.
+    require_once($CFG->dirroot . '/mod/quiz/report/default.php');
     require_once($CFG->dirroot . '/mod/quiz/report/attemptsreport.php');
     require_once($CFG->dirroot . '/mod/quiz/attemptlib.php');
     class_alias('\quiz_attempts_report', '\quiz_archive_report_parent_class_alias');
