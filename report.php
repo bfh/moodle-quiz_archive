@@ -72,6 +72,8 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
     protected $options;
     /** @var \core\dml\sql_join joins, wheres and params for the students to show in the report. */
     protected $allowedjoins;
+    /** @var object the quiz record for this report. */
+    protected $quiz;
 
     /**
      * Display the report.
@@ -105,17 +107,9 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
 
         $this->form->set_data($this->options->get_initial_form_data());
 
-        $this->quizobj = $quiz;
+        $this->quiz = $quiz;
         $this->cm = $cm;
         $this->course = $course;
-
-        // Get the URL options.
-        $slot = optional_param('slot', null, PARAM_INT);
-        $grade = optional_param('grade', null, PARAM_ALPHA);
-
-        if (!in_array($grade, ['all', 'needsgrading', 'autograded', 'manuallygraded'])) {
-            $grade = null;
-        }
 
         // Check permissions.
         $this->context = context_module::instance($cm->id);
@@ -123,9 +117,6 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
 
         // Get the list of questions in this quiz.
         $this->questions = quiz_report_get_significant_questions($quiz);
-        if ($slot && !array_key_exists($slot, $this->questions)) {
-            throw new moodle_exception('unknownquestion', 'quiz_archive');
-        }
 
         $hasquestions = quiz_has_questions($quiz->id);
 
@@ -156,7 +147,7 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
      */
     protected function display_archive() {
         global $OUTPUT;
-        $studentattempts = $this->quizreportgetstudentandattempts($this->quizobj);
+        $studentattempts = $this->quizreportgetstudentandattempts($this->quiz);
         if (count($studentattempts) === 0) {
             echo $OUTPUT->notification(get_string('nothingfound', 'quiz_grading'));
         }
@@ -209,7 +200,7 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
         $quiz = $attemptobj->get_quiz();
         /* If showuserpicture were other than 0, the student's name would show only in the block. */
         $quiz->showuserpicture = 0;
-        $options = quiz_archive_mod_quiz_display_options::make_from_quiz($this->quizobj, quiz_attempt_state($quiz, $attempt));
+        $options = quiz_archive_mod_quiz_display_options::make_from_quiz($this->quiz, quiz_attempt_state($quiz, $attempt));
         $options->flags = quiz_get_flag_option($attempt, context_module::instance($this->cm->id));
         $overtime = 0;
 
