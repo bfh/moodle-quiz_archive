@@ -138,6 +138,10 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
         if (!$hasquestions) {
             echo $OUTPUT->notification(get_string('nothingfound', 'quiz_grading'));
         } else {
+            // If the quiz has a group mode, let viewers pick among the groups they are allowed to see.
+            if (groups_get_activity_groupmode($cm)) {
+                groups_print_activity_menu($cm, $this->get_base_url());
+            }
             if ($currentgroup == self::NO_GROUPS_ALLOWED) {
                 echo $OUTPUT->notification(get_string('notingroup'));
                 return true;
