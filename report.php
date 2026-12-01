@@ -70,6 +70,8 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
     protected $course;
     /** @var object display options for the report. */
     protected $options;
+    /** @var \core\dml\sql_join joins, wheres and params for the students to show in the report. */
+    protected $allowedjoins;
 
     /**
      * Display the report.
@@ -83,7 +85,15 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
     public function display($quiz, $cm, $course) {
         global $OUTPUT;
 
-        $this->init('archive', 'quiz_archive_settings_form', $quiz, $cm, $course);
+        [$currentgroup, $studentsjoins, $groupstudentsjoins, $allowedjoins] = $this->init(
+            'archive',
+            'quiz_archive_settings_form',
+            $quiz,
+            $cm,
+            $course
+        );
+
+        $this->allowedjoins = $allowedjoins;
 
         $this->options = new quiz_archive_options('archive', $quiz, $cm, $course);
 
@@ -128,6 +138,10 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
         if (!$hasquestions) {
             echo $OUTPUT->notification(get_string('nothingfound', 'quiz_grading'));
         } else {
+            if ($currentgroup == self::NO_GROUPS_ALLOWED) {
+                echo $OUTPUT->notification(get_string('notingroup'));
+                return true;
+            }
             $this->display_archive();
         }
         return true;
@@ -157,10 +171,15 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
         global $DB;
 
         // Construct the SQL.
-        $sql = "SELECT DISTINCT quiza.id attemptid, u.id userid, u.firstname, u.lastname FROM {user} u " .
-            "LEFT JOIN {quiz_attempts} quiza " .
-            "ON quiza.userid = u.id WHERE quiza.quiz = :quizid AND quiza.preview = 0 ORDER BY u.lastname ASC, u.firstname ASC";
-        $params = ['quizid' => $this->quizobj->id];
+        $joins = $this->allowedjoins;
+        $sql = "SELECT quiza.id AS attemptid, u.id AS userid, u.firstname, u.lastname
+                  FROM {user} u
+                  JOIN {quiz_attempts} quiza ON quiza.userid = u.id
+                  {$joins->joins}
+                 WHERE quiza.quiz = :quizid AND quiza.preview = 0
+                   AND {$joins->wheres}
+              ORDER BY u.lastname, u.firstname";
+        $params = array_merge(['quizid' => $quiz->id], $joins->params);
         $results = $DB->get_records_sql($sql, $params);
         $students = [];
         foreach ($results as $result) {
