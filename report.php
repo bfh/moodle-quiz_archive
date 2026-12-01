@@ -228,6 +228,10 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
 
         // Here we would call questions function on the renderer from mod/quiz/renderer.php but instead we do this
         // manually.
+        $quba = question_engine::load_questions_usage_by_activity($attemptobj->get_uniqueid());
+        if (method_exists($quba, 'preload_all_step_users')) {
+            $quba->preload_all_step_users();
+        }
         foreach ($slots as $slot) {
             // Here we would call render_question_helper function on the quiz_attempt from mod/quiz/renderer.php but
             // instead we do this manually.
@@ -245,16 +249,19 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
             $displayoptions->flags = 1;
             $displayoptions->manualcommentlink = 0;
 
+            // For random questions and variants the slot's question attempt can carry a different
+            // max mark than the one the quiz assigned to the original slot. Override it on the usage
+            // we actually render, then restore it so the change does not leak to later slots.
             if ($slot != $originalslot) {
-                $attemptobj->get_question_attempt($slot)->set_max_mark(
-                    $attemptobj->get_question_attempt($originalslot)->get_max_mark()
+                $originalmaxmark = $quba->get_question_attempt($slot)->get_max_mark();
+                $quba->get_question_attempt($slot)->set_max_mark(
+                    $quba->get_question_attempt($originalslot)->get_max_mark()
                 );
             }
-            $quba = question_engine::load_questions_usage_by_activity($attemptobj->get_uniqueid());
-            if (method_exists($quba, 'preload_all_step_users')) {
-                $quba->preload_all_step_users();
-            }
             $string .= $quba->render_question($slot, $displayoptions, $number);
+            if ($slot != $originalslot) {
+                $quba->get_question_attempt($slot)->set_max_mark($originalmaxmark);
+            }
         }
 
         return $string;
