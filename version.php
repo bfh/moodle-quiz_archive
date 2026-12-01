@@ -24,9 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version  = 2026102900;
+$plugin->version  = 2026120100;
 $plugin->requires = 2017110800;
 $plugin->component = 'quiz_archive';
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = 'v5.3-r2';
+$plugin->release = 'v5.3-r3';
 $plugin->supported = [400, 503];

@@ -4,6 +4,10 @@ moodle-quiz_archive
 Changes
 -------
 
+### Release v5.3-r3
+
+* 2026-12-01 - Implement suggestions form MDL Shield.
+
 ### Release v5.3-r2
 
 * 2026-10-29 - CAMP related release.
