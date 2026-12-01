@@ -193,11 +193,86 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
      * @param int $userid the user id.
      */
     protected function quiz_report_get_student_attempt($attemptid, $userid) {
-        global $DB, $PAGE, $CFG;
+        global $PAGE;
         $attemptobj = quiz_create_attempt_handling_errors($attemptid, $this->cm->id);
 
         // Summary table start.
         // ============================================================================.
+
+        $slots = $attemptobj->get_slots();
+
+        $renderer = $PAGE->get_renderer('mod_quiz');
+        $string = '';
+
+        if (method_exists($renderer, 'review_attempt_summary')) {
+            // Force showuserpicture off so the student's name is listed in the summary table itself.
+            // Otherwise create_for_attempt() omits it (it would only appear in the user picture block).
+            $attemptobj->get_quiz()->showuserpicture = 0;
+            $displayoptions = $attemptobj->get_display_options(true);
+            $summarydata = attempt_summary_information::create_for_attempt(
+                $attemptobj,
+                $displayoptions
+            );
+            $string .= $renderer->review_attempt_summary($summarydata, 0);
+        } else {
+            // Pre-4.4 sites use the legacy summary table, which needs the summary data array built by hand.
+            $summarydata = $this->quiz_report_get_legacy_summary_data($attemptobj);
+            $string .= $renderer->review_summary_table($summarydata, 0);
+        }
+
+        // Summary table end.
+        // ==============================================================================.
+
+        // Display the questions. The overall goal is to have question_display_options from question/engine/lib.php
+        // set so they would show what we wand and not show what we don't want.
+
+        // Here we would call questions function on the renderer from mod/quiz/renderer.php but instead we do this
+        // manually.
+        foreach ($slots as $slot) {
+            // Here we would call render_question_helper function on the quiz_attempt from mod/quiz/renderer.php but
+            // instead we do this manually.
+
+            $originalslot = $attemptobj->get_original_slot($slot);
+            $number = $attemptobj->get_question_number($originalslot);
+            $displayoptions = $attemptobj->get_display_options_with_edit_link(true, $slot, "");
+            $displayoptions->marks = 2;
+            $displayoptions->manualcomment = 1;
+            $displayoptions->feedback = 1;
+            $displayoptions->history = $this->options->showhistory;
+            $displayoptions->rightanswer = $this->options->showright;
+            $displayoptions->correctness = 1;
+            $displayoptions->numpartscorrect = 1;
+            $displayoptions->flags = 1;
+            $displayoptions->manualcommentlink = 0;
+
+            if ($slot != $originalslot) {
+                $attemptobj->get_question_attempt($slot)->set_max_mark(
+                    $attemptobj->get_question_attempt($originalslot)->get_max_mark()
+                );
+            }
+            $quba = question_engine::load_questions_usage_by_activity($attemptobj->get_uniqueid());
+            if (method_exists($quba, 'preload_all_step_users')) {
+                $quba->preload_all_step_users();
+            }
+            $string .= $quba->render_question($slot, $displayoptions, $number);
+        }
+
+        return $string;
+    }
+
+    /**
+     * Build the legacy attempt summary data array for the summary table.
+     *
+     * This is only needed on pre-4.4 Moodle sites, which render the summary with
+     * {@see quiz_renderer::review_summary_table()}. On Moodle 4.4 and later this
+     * information is produced by {@see attempt_summary_information::create_for_attempt()}
+     * instead, so building this array for those sites would be wasted work.
+     *
+     * @param quiz_archive_quiz_attempt $attemptobj the attempt object.
+     * @return array the summary data, keyed as expected by review_summary_table().
+     */
+    protected function quiz_report_get_legacy_summary_data($attemptobj) {
+        global $DB, $CFG;
 
         // Work out some time-related things.
         $attempt = $attemptobj->get_attempt();
@@ -336,59 +411,6 @@ class quiz_archive_report extends quiz_archive_report_parent_class_alias {
             ];
         }
 
-        // Summary table end.
-        // ==============================================================================.
-
-        $slots = $attemptobj->get_slots();
-
-        $renderer = $PAGE->get_renderer('mod_quiz');
-        $string = '';
-
-        if (method_exists($renderer, 'review_attempt_summary')) {
-            $displayoptions = $attemptobj->get_display_options(true);
-            $summarydata = attempt_summary_information::create_for_attempt(
-                $attemptobj,
-                $displayoptions
-            );
-            $string .= $renderer->review_attempt_summary($summarydata, 0);
-        } else {
-            $string .= $renderer->review_summary_table($summarydata, 0);
-        }
-
-        // Display the questions. The overall goal is to have question_display_options from question/engine/lib.php
-        // set so they would show what we wand and not show what we don't want.
-
-        // Here we would call questions function on the renderer from mod/quiz/renderer.php but instead we do this
-        // manually.
-        foreach ($slots as $slot) {
-            // Here we would call render_question_helper function on the quiz_attempt from mod/quiz/renderer.php but
-            // instead we do this manually.
-
-            $originalslot = $attemptobj->get_original_slot($slot);
-            $number = $attemptobj->get_question_number($originalslot);
-            $displayoptions = $attemptobj->get_display_options_with_edit_link(true, $slot, "");
-            $displayoptions->marks = 2;
-            $displayoptions->manualcomment = 1;
-            $displayoptions->feedback = 1;
-            $displayoptions->history = $this->options->showhistory;
-            $displayoptions->rightanswer = $this->options->showright;
-            $displayoptions->correctness = 1;
-            $displayoptions->numpartscorrect = 1;
-            $displayoptions->flags = 1;
-            $displayoptions->manualcommentlink = 0;
-
-            if ($slot != $originalslot) {
-                $attemptobj->get_question_attempt($slot)->set_max_mark(
-                    $attemptobj->get_question_attempt($originalslot)->get_max_mark()
-                );
-            }
-            $quba = question_engine::load_questions_usage_by_activity($attemptobj->get_uniqueid());
-            if (method_exists($quba, 'preload_all_step_users')) {
-                $quba->preload_all_step_users();
-            }
-            $string .= $quba->render_question($slot, $displayoptions, $number);
-        }
-
-        return $string;
+        return $summarydata;
     }
 }

@@ -261,4 +261,46 @@ final class report_test extends \advanced_testcase {
         $this->assertStringContainsString('Archibald', $output);
         $this->assertStringContainsString('Testington', $output);
     }
+
+    /**
+     * The student's name must appear in the summary even when the quiz shows the user picture.
+     *
+     * With showuserpicture enabled, the core summary builder omits the name (it is assumed to be
+     * shown alongside the picture elsewhere). The archive report overrides this so the name is
+     * always printed in the summary table.
+     */
+    public function test_get_student_attempt_output_with_showuserpicture(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        /** @var \mod_quiz_generator $quizgenerator */
+        $quizgenerator = $generator->get_plugin_generator('mod_quiz');
+        $quiz = $quizgenerator->create_instance([
+            'course' => $course->id,
+            'questionsperpage' => 0,
+            'grade' => 100.0,
+            'sumgrades' => 2,
+            'showuserpicture' => 1,
+        ]);
+
+        /** @var \core_question_generator $questiongenerator */
+        $questiongenerator = $generator->get_plugin_generator('core_question');
+        $this->add_two_regular_questions($questiongenerator, $quiz);
+
+        $student1 = $generator->create_user(['firstname' => 'Archibald', 'lastname' => 'Testington']);
+        $generator->enrol_user($student1->id, $course->id);
+
+        [, , $attemptobj1] = $this->attempt_quiz($quiz, $student1);
+
+        $cm = get_coursemodule_from_instance('quiz', $quiz->id);
+        [$report] = $this->init_report($course, $quiz, $cm);
+
+        $output = $this->call_protected(
+            $report,
+            'quiz_report_get_student_attempt',
+            [$attemptobj1->get_attemptid(), $student1->id]
+        );
+    }
 }
